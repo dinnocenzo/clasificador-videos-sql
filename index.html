@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Clasificador de rendimiento de videos · SQL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/sql-wasm.js"></script>
+<style>
+  :root{
+    --ink:#15172B;--ink-soft:#2C2F4A;--paper:#EEF0F8;--card:#FFFFFF;
+    --indigo:#5046E5;--indigo-soft:#ECEBFD;--amber:#F5A524;
+    --jade:#0FA47F;--jade-soft:#E3F6EF;--rose:#E5484D;--mist:#DCDFF0;--muted:#6B6F8A;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:'Inter',system-ui,sans-serif;font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:740px;margin:0 auto;padding:0 18px 80px;}
+
+  header.hero{background:radial-gradient(120% 120% at 100% 0%, rgba(80,70,229,.20), transparent 55%),radial-gradient(120% 120% at 0% 0%, rgba(245,165,36,.16), transparent 50%),var(--ink);color:#fff;padding:34px 0 30px;border-bottom:1px solid rgba(255,255,255,.08);}
+  .hero .eyebrow{font-family:'JetBrains Mono',monospace;font-size:12.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--amber);margin:0 0 12px;}
+  .hero h1{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:clamp(28px,7.6vw,43px);line-height:1.03;letter-spacing:-.02em;margin:0 0 12px;}
+  .hero h1 em{font-style:normal;color:var(--amber);}
+  .hero p{margin:0;max-width:50ch;color:#C9CCE6;font-size:15.5px;}
+  .hero .meta{margin-top:18px;display:flex;flex-wrap:wrap;gap:8px;}
+  .pill{font-family:'JetBrains Mono',monospace;font-size:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#E7E9FA;padding:5px 10px;border-radius:999px;}
+
+  .console{margin:-22px auto 30px;position:relative;z-index:3;background:var(--ink);border-radius:16px;overflow:hidden;box-shadow:0 24px 60px -28px rgba(21,23,43,.7);border:1px solid #2A2D4A;}
+  .console-bar{display:flex;align-items:center;gap:8px;padding:11px 14px;background:#1C1F38;border-bottom:1px solid #2A2D4A;}
+  .dot{width:11px;height:11px;border-radius:50%;}
+  .dot.r{background:#FF5F57;}.dot.y{background:#FEBC2E;}.dot.g{background:#28C840;}
+  .console-bar .label{margin-left:6px;font-family:'JetBrains Mono',monospace;font-size:12px;color:#8A8FB5;}
+  textarea#editor{width:100%;border:0;outline:0;resize:vertical;min-height:130px;background:transparent;color:#EDEFFF;font-family:'JetBrains Mono',monospace;font-size:14px;line-height:1.65;padding:16px;display:block;}
+  .console-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:0 14px 14px;}
+  button.run{font-family:'Inter',sans-serif;font-weight:600;font-size:14.5px;background:var(--amber);color:#3A2A00;border:0;border-radius:10px;padding:10px 18px;cursor:pointer;transition:transform .08s ease,filter .15s ease;}
+  button.run:hover{filter:brightness(1.04);}button.run:active{transform:translateY(1px);}
+  button.run:disabled{opacity:.5;cursor:wait;}
+  .hint-bar{font-family:'JetBrains Mono',monospace;font-size:11.5px;color:#7E83A8;}
+  .results{background:#10122A;border-top:1px solid #2A2D4A;padding:6px 0 4px;}
+  .results .status{font-family:'JetBrains Mono',monospace;font-size:12px;color:#8A8FB5;padding:8px 16px;}
+  .results .status.err{color:#FF8A8E;}.results .status.ok{color:#5FE3B6;}
+  .tbl-scroll{overflow-x:auto;padding:0 10px 12px;}
+  table.res{border-collapse:collapse;width:100%;font-family:'JetBrains Mono',monospace;font-size:13px;}
+  table.res th{text-align:left;color:var(--amber);font-weight:700;padding:8px 12px;border-bottom:1px solid #2A2D4A;white-space:nowrap;}
+  table.res td{color:#DDE0F5;padding:7px 12px;border-bottom:1px solid #1E2140;white-space:nowrap;}
+  table.res td.null{color:#6B6F8A;font-style:italic;}
+  table.res tr:last-child td{border-bottom:0;}
+
+  section{margin:0 0 30px;}
+  .sec-head{display:flex;align-items:baseline;gap:12px;margin:0 0 6px;}
+  .sec-num{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:13px;color:var(--indigo);background:var(--indigo-soft);border-radius:8px;padding:3px 9px;flex:none;}
+  h2{font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:clamp(21px,5.5vw,27px);letter-spacing:-.01em;margin:0;line-height:1.15;}
+  .lede{color:var(--muted);margin:2px 0 16px;font-size:15px;}
+  p{margin:0 0 14px;}
+  .card{background:var(--card);border:1px solid var(--mist);border-radius:14px;padding:18px;margin:0 0 14px;}
+  .card h3{font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:17px;margin:0 0 8px;}
+  code.inline{font-family:'JetBrains Mono',monospace;font-size:13.5px;background:#EBEDF7;color:var(--ink-soft);padding:2px 6px;border-radius:6px;}
+  pre{background:var(--ink);color:#EDEFFF;border-radius:12px;padding:14px 16px;overflow-x:auto;margin:0 0 12px;font-family:'JetBrains Mono',monospace;font-size:13px;line-height:1.6;}
+  pre .k{color:#FFB454;}pre .c{color:#7E83A8;}pre .t{color:#5FE3B6;}pre .s{color:#9BE89B;}
+
+  .try{display:inline-flex;align-items:center;gap:7px;font-family:'Inter',sans-serif;font-weight:600;font-size:13.5px;background:var(--indigo);color:#fff;border:0;border-radius:10px;padding:9px 14px;cursor:pointer;transition:filter .15s ease,transform .08s ease;}
+  .try:hover{filter:brightness(1.06);}.try:active{transform:translateY(1px);}
+  .try::before{content:"▷";font-size:11px;}
+
+  .callout{border-left:3px solid var(--amber);background:#FFF8EC;padding:12px 16px;border-radius:0 12px 12px 0;margin:0 0 14px;font-size:14.5px;}
+  .callout b{color:#9A6200;}
+
+  /* 2x2 matrix */
+  .matrix-wrap{display:flex;gap:10px;align-items:stretch;}
+  .yaxis{display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;transform:rotate(180deg);font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);flex:none;}
+  .matrix-main{flex:1;}
+  .matrix{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .quad{border-radius:12px;padding:13px;min-height:92px;border:1px solid var(--mist);}
+  .quad .emoji{font-size:20px;}
+  .quad .qt{font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:15px;margin:3px 0 2px;}
+  .quad .qd{font-size:12.5px;color:var(--muted);line-height:1.35;}
+  .q-star{background:var(--jade-soft);border-color:#BDE9D9;}
+  .q-gem{background:var(--indigo-soft);border-color:#CFCDF8;}
+  .q-reach{background:#FFF8EC;border-color:#F3DDB0;}
+  .q-fix{background:#FBECEC;border-color:#F1C9CA;}
+  .xaxis{text-align:center;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:8px;}
+
+  .schema{display:flex;gap:12px;flex-wrap:wrap;}
+  .tbl-card{flex:1;min-width:140px;background:var(--card);border:1px solid var(--mist);border-radius:12px;overflow:hidden;}
+  .tbl-card .tname{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:13px;background:var(--ink);color:var(--amber);padding:8px 12px;}
+  .tbl-card ul{list-style:none;margin:0;padding:8px 12px;font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--ink-soft);}
+  .tbl-card li{padding:2px 0;}.tbl-card li .key{color:var(--indigo);font-weight:700;}
+
+  .step{display:flex;gap:12px;align-items:flex-start;margin:0 0 12px;}
+  .step .n{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:13px;color:var(--indigo);flex:none;width:26px;height:26px;border-radius:50%;background:var(--indigo-soft);display:flex;align-items:center;justify-content:center;}
+  .step p{margin:2px 0;}
+
+  footer{border-top:1px solid var(--mist);padding-top:20px;color:var(--muted);font-size:13.5px;}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;}}
+  .fade{animation:fade .25s ease;}
+  @keyframes fade{from{opacity:0;transform:translateY(3px);}to{opacity:1;transform:none;}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">Proyecto · Expresiones SQL · CASE WHEN</p>
+    <h1>Construye un <em>clasificador</em> de videos.</h1>
+    <p>Con una sola consulta SQL vas a etiquetar 12 videos en cuatro categorías de rendimiento, cruzando alcance y engagement. El motor es <code style="color:#F5A524">CASE WHEN</code>: el "si… entonces…" de SQL. Lo construyes paso a paso y termina como pieza de portafolio.</p>
+    <div class="meta">
+      <span class="pill">CASE WHEN</span>
+      <span class="pill">columnas calculadas</span>
+      <span class="pill">matriz 2×2</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="console" id="console">
+    <div class="console-bar">
+      <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+      <span class="label">consola SQL · base: contenido</span>
+    </div>
+    <textarea id="editor" spellcheck="false">SELECT titulo FROM videos;</textarea>
+    <div class="console-actions">
+      <button class="run" id="runBtn" disabled>Cargando motor…</button>
+      <span class="hint-bar" id="hint">Construye el clasificador por capas. Pulsa cada “probar” y observa cómo crece la consulta.</span>
+    </div>
+    <div class="results" id="results">
+      <div class="status" id="status">El motor de SQL se está cargando…</div>
+    </div>
+  </div>
+
+  <!-- 00 IDEA -->
+  <section>
+    <div class="sec-head"><span class="sec-num">00</span><h2>La idea: una matriz 2×2</h2></div>
+    <p class="lede">Dos preguntas por video: ¿llega a mucha gente? ¿y esa gente interactúa? Cruzarlas da cuatro tipos.</p>
+    <div class="card">
+      <div class="matrix-wrap">
+        <div class="yaxis">Engagement →</div>
+        <div class="matrix-main">
+          <div class="matrix">
+            <div class="quad q-gem"><div class="emoji">💎</div><div class="qt">Joya escondida</div><div class="qd">Pocas vistas, mucho engagement. Vale la pena impulsarlo.</div></div>
+            <div class="quad q-star"><div class="emoji">⭐</div><div class="qt">Estrella</div><div class="qd">Muchas vistas y mucho engagement. El formato ganador.</div></div>
+            <div class="quad q-fix"><div class="emoji">🔧</div><div class="qt">A revisar</div><div class="qd">Pocas vistas y poco engagement. Repensar el contenido.</div></div>
+            <div class="quad q-reach"><div class="emoji">📣</div><div class="qt">Alcance amplio</div><div class="qd">Muchas vistas pero engagement bajo. Llega lejos, pero engancha menos.</div></div>
+          </div>
+          <div class="xaxis">Vistas →</div>
+        </div>
+      </div>
+    </div>
+    <div class="callout"><b>Umbrales que usaremos:</b> vistas “altas” = 100.000 o más · engagement “alto” = 8% o más (likes por cada 100 vistas). Cuatro combinaciones → cuatro etiquetas.</div>
+  </section>
+
+  <!-- 01 computed -->
+  <section>
+    <div class="sec-head"><span class="sec-num">01</span><h2>Capa 1 · la columna calculada</h2></div>
+    <p class="lede">Antes de clasificar necesitamos el engagement, que no existe como columna: lo calculamos.</p>
+    <div class="card">
+      <pre><span class="k">SELECT</span> v.titulo, m.vistas, m.likes,
+       <span class="k">ROUND</span>(m.likes * 100.0 / m.vistas, 2) <span class="k">AS</span> engagement_pct
+<span class="k">FROM</span> <span class="t">videos</span> v
+<span class="k">JOIN</span> <span class="t">metricas</span> m <span class="k">ON</span> m.video_id = v.id;</pre>
+      <p style="font-size:14px;color:var(--muted);margin-bottom:12px">El <code class="inline">100.0</code> (con punto) evita la división entera que devolvería 0. <code class="inline">ROUND(... ,2)</code> deja dos decimales.</p>
+      <button class="try" data-sql="SELECT v.titulo, m.vistas, m.likes,&#10;       ROUND(m.likes * 100.0 / m.vistas, 2) AS engagement_pct&#10;FROM videos v&#10;JOIN metricas m ON m.video_id = v.id;">Probar capa 1</button>
+    </div>
+  </section>
+
+  <!-- 02 simple CASE -->
+  <section>
+    <div class="sec-head"><span class="sec-num">02</span><h2>Capa 2 · CASE sobre una dimensión</h2></div>
+    <p class="lede">Primero clasifiquemos solo por vistas, para ver cómo funciona CASE.</p>
+    <div class="card">
+      <pre><span class="k">SELECT</span> v.titulo, m.vistas,
+       <span class="k">CASE</span>
+         <span class="k">WHEN</span> m.vistas >= 100000 <span class="k">THEN</span> <span class="s">'Alto alcance'</span>
+         <span class="k">ELSE</span> <span class="s">'Bajo alcance'</span>
+       <span class="k">END</span> <span class="k">AS</span> nivel_vistas
+<span class="k">FROM</span> <span class="t">videos</span> v
+<span class="k">JOIN</span> <span class="t">metricas</span> m <span class="k">ON</span> m.video_id = v.id
+<span class="k">ORDER BY</span> m.vistas <span class="k">DESC</span>;</pre>
+      <p style="font-size:14px;color:var(--muted);margin-bottom:12px">SQL evalúa los <code class="inline">WHEN</code> en orden y toma el primero que se cumple; <code class="inline">ELSE</code> atrapa el resto. El resultado es una columna de texto nueva.</p>
+      <button class="try" data-sql="SELECT v.titulo, m.vistas,&#10;       CASE&#10;         WHEN m.vistas >= 100000 THEN 'Alto alcance'&#10;         ELSE 'Bajo alcance'&#10;       END AS nivel_vistas&#10;FROM videos v&#10;JOIN metricas m ON m.video_id = v.id&#10;ORDER BY m.vistas DESC;">Probar capa 2</button>
+    </div>
+  </section>
+
+  <!-- 03 CASE on expression -->
+  <section>
+    <div class="sec-head"><span class="sec-num">03</span><h2>Capa 3 · CASE sobre un cálculo</h2></div>
+    <p class="lede">CASE puede evaluar una expresión, no solo una columna. Clasifiquemos por engagement.</p>
+    <div class="card">
+      <pre><span class="k">SELECT</span> v.titulo,
+       <span class="k">ROUND</span>(m.likes * 100.0 / m.vistas, 2) <span class="k">AS</span> engagement_pct,
+       <span class="k">CASE</span>
+         <span class="k">WHEN</span> m.likes * 100.0 / m.vistas >= 8 <span class="k">THEN</span> <span class="s">'Alto engagement'</span>
+         <span class="k">ELSE</span> <span class="s">'Bajo engagement'</span>
+       <span class="k">END</span> <span class="k">AS</span> nivel_engagement
+<span class="k">FROM</span> <span class="t">videos</span> v
+<span class="k">JOIN</span> <span class="t">metricas</span> m <span class="k">ON</span> m.video_id = v.id;</pre>
+      <p style="font-size:14px;color:var(--muted);margin-bottom:12px">Fíjate: la misma fórmula del engagement aparece dos veces — una para mostrarla, otra dentro del CASE. Es normal; SQL no deja reutilizar el alias <code class="inline">engagement_pct</code> dentro del mismo SELECT.</p>
+      <button class="try" data-sql="SELECT v.titulo,&#10;       ROUND(m.likes * 100.0 / m.vistas, 2) AS engagement_pct,&#10;       CASE&#10;         WHEN m.likes * 100.0 / m.vistas >= 8 THEN 'Alto engagement'&#10;         ELSE 'Bajo engagement'&#10;       END AS nivel_engagement&#10;FROM videos v&#10;JOIN metricas m ON m.video_id = v.id;">Probar capa 3</button>
+    </div>
+  </section>
+
+  <!-- 04 THE CLASSIFIER -->
+  <section>
+    <div class="sec-head"><span class="sec-num">04</span><h2>El clasificador completo</h2></div>
+    <p class="lede">Ahora cruzamos las dos dimensiones con <code class="inline">AND</code> dentro de cada WHEN. Esta es la consulta estrella.</p>
+    <div class="card">
+      <pre><span class="k">SELECT</span> v.titulo, c.plataforma, m.vistas,
+       <span class="k">ROUND</span>(m.likes * 100.0 / m.vistas, 2) <span class="k">AS</span> engagement_pct,
+       <span class="k">CASE</span>
+         <span class="k">WHEN</span> m.vistas >= 100000 <span class="k">AND</span> m.likes*100.0/m.vistas >= 8 <span class="k">THEN</span> <span class="s">'⭐ Estrella'</span>
+         <span class="k">WHEN</span> m.vistas >= 100000 <span class="k">AND</span> m.likes*100.0/m.vistas <  8 <span class="k">THEN</span> <span class="s">'📣 Alcance amplio'</span>
+         <span class="k">WHEN</span> m.vistas <  100000 <span class="k">AND</span> m.likes*100.0/m.vistas >= 8 <span class="k">THEN</span> <span class="s">'💎 Joya escondida'</span>
+         <span class="k">ELSE</span> <span class="s">'🔧 A revisar'</span>
+       <span class="k">END</span> <span class="k">AS</span> clasificacion
+<span class="k">FROM</span> <span class="t">videos</span> v
+<span class="k">JOIN</span> <span class="t">canales</span> c <span class="k">ON</span> v.canal_id = c.id
+<span class="k">JOIN</span> <span class="t">metricas</span> m <span class="k">ON</span> m.video_id = v.id
+<span class="k">ORDER BY</span> m.vistas <span class="k">DESC</span>;</pre>
+      <button class="try" data-sql="SELECT v.titulo, c.plataforma, m.vistas,&#10;       ROUND(m.likes * 100.0 / m.vistas, 2) AS engagement_pct,&#10;       CASE&#10;         WHEN m.vistas >= 100000 AND m.likes*100.0/m.vistas >= 8 THEN '⭐ Estrella'&#10;         WHEN m.vistas >= 100000 AND m.likes*100.0/m.vistas <  8 THEN '📣 Alcance amplio'&#10;         WHEN m.vistas <  100000 AND m.likes*100.0/m.vistas >= 8 THEN '💎 Joya escondida'&#10;         ELSE '🔧 A revisar'&#10;       END AS clasificacion&#10;FROM videos v&#10;JOIN canales c ON v.canal_id = c.id&#10;JOIN metricas m ON m.video_id = v.id&#10;ORDER BY m.vistas DESC;">▶ Ejecutar el clasificador</button>
+    </div>
+    <div class="callout"><b>El orden importa:</b> como cada WHEN ya incluye sus dos condiciones, no se pisan entre sí. Pero si un video cumpliera dos WHEN, SQL se quedaría con el primero. Por eso al escribir un CASE conviene ir de lo más específico a lo más general.</div>
+  </section>
+
+  <!-- 05 summary -->
+  <section>
+    <div class="sec-head"><span class="sec-num">05</span><h2>Bonus · ¿cuántos hay de cada tipo?</h2></div>
+    <p class="lede">Envolvemos el clasificador en una subquery y contamos por categoría — repaso de la semana pasada.</p>
+    <div class="card">
+      <pre><span class="k">SELECT</span> clasificacion, <span class="k">COUNT</span>(*) <span class="k">AS</span> num_videos
+<span class="k">FROM</span> (
+  <span class="k">SELECT</span> <span class="k">CASE</span>
+    <span class="k">WHEN</span> m.vistas >= 100000 <span class="k">AND</span> m.likes*100.0/m.vistas >= 8 <span class="k">THEN</span> <span class="s">'Estrella'</span>
+    <span class="k">WHEN</span> m.vistas >= 100000 <span class="k">AND</span> m.likes*100.0/m.vistas <  8 <span class="k">THEN</span> <span class="s">'Alcance amplio'</span>
+    <span class="k">WHEN</span> m.vistas <  100000 <span class="k">AND</span> m.likes*100.0/m.vistas >= 8 <span class="k">THEN</span> <span class="s">'Joya escondida'</span>
+    <span class="k">ELSE</span> <span class="s">'A revisar'</span>
+  <span class="k">END</span> <span class="k">AS</span> clasificacion
+  <span class="k">FROM</span> <span class="t">videos</span> v <span class="k">JOIN</span> <span class="t">metricas</span> m <span class="k">ON</span> m.video_id = v.id
+)
+<span class="k">GROUP BY</span> clasificacion
+<span class="k">ORDER BY</span> num_videos <span class="k">DESC</span>;</pre>
+      <button class="try" data-sql="SELECT clasificacion, COUNT(*) AS num_videos&#10;FROM (&#10;  SELECT CASE&#10;    WHEN m.vistas >= 100000 AND m.likes*100.0/m.vistas >= 8 THEN 'Estrella'&#10;    WHEN m.vistas >= 100000 AND m.likes*100.0/m.vistas <  8 THEN 'Alcance amplio'&#10;    WHEN m.vistas <  100000 AND m.likes*100.0/m.vistas >= 8 THEN 'Joya escondida'&#10;    ELSE 'A revisar'&#10;  END AS clasificacion&#10;  FROM videos v JOIN metricas m ON m.video_id = v.id&#10;)&#10;GROUP BY clasificacion&#10;ORDER BY num_videos DESC;">Probar el resumen</button>
+    </div>
+  </section>
+
+  <!-- FINDINGS -->
+  <section>
+    <div class="sec-head"><span class="sec-num">06</span><h2>Lee tu clasificador</h2></div>
+    <p class="lede">El valor no es la query: es lo que decides al ver el resultado.</p>
+    <div class="card">
+      <div class="step"><span class="n">1</span><p>¿Qué plataforma concentra las <b>Estrellas</b>? ¿Y coincide con la que más vistas tiene en bruto?</p></div>
+      <div class="step"><span class="n">2</span><p>Las <b>Joyas escondidas</b> son tu mayor oportunidad: contenido que engancha pero no llega. ¿Qué tienen en común (categoría, duración, plataforma)?</p></div>
+      <div class="step"><span class="n">3</span><p>Un video de <b>Alcance amplio</b> con engagement bajo: ¿es un problema, o simplemente así funciona el formato corto?</p></div>
+      <div class="step"><span class="n">4</span><p>Tu recomendación en una frase: si tuvieras que impulsar 2 videos la próxima semana, ¿cuáles y por qué?</p></div>
+    </div>
+  </section>
+
+  <!-- PUBLISH -->
+  <section>
+    <div class="sec-head"><span class="sec-num">07</span><h2>Publícalo</h2></div>
+    <div class="card">
+      <p style="font-size:14.5px;margin:0">Cuando lo tengas claro, dime en el chat tus conclusiones y te genero el README + el repo listo para que Claude Code lo suba a GitHub Pages, igual que los anteriores.</p>
+    </div>
+  </section>
+
+  <footer>
+    <p style="margin:0 0 6px"><b>Lo que practicaste:</b> columnas calculadas, división con decimales, <code class="inline">CASE WHEN</code> simple, CASE sobre expresiones, CASE multi-condición con <code class="inline">AND</code>, y una subquery con <code class="inline">GROUP BY</code> para resumir. Eso es pensar como analista, no solo consultar.</p>
+    <p style="margin:0">Siguiente nivel (Semana 2): con window functions podrías rankear cada video <i>dentro</i> de su plataforma sin subqueries. Cuando quieras, te lo monto.</p>
+  </footer>
+
+</div>
+
+<script>
+  let db=null;
+  const runBtn=document.getElementById('runBtn'),editor=document.getElementById('editor'),
+        statusEl=document.getElementById('status'),resultsEl=document.getElementById('results'),
+        consoleEl=document.getElementById('console');
+  const SETUP=`
+    CREATE TABLE canales (id INTEGER PRIMARY KEY, nombre TEXT, plataforma TEXT, suscriptores INTEGER);
+    INSERT INTO canales VALUES
+      (1,'Cocina Express','YouTube',120000),(2,'Code with Sam','YouTube',45000),
+      (3,'FitDaily','Instagram',89000),(4,'Quick Tech','TikTok',210000),(5,'Lo-Fi Beats','YouTube',33000);
+    CREATE TABLE videos (id INTEGER PRIMARY KEY, canal_id INTEGER, titulo TEXT, categoria TEXT, fecha_pub TEXT, duracion_seg INTEGER);
+    INSERT INTO videos VALUES
+      (1,1,'Pasta en 10 min','Cocina','2026-01-04',612),(2,1,'Desayunos rápidos','Cocina','2026-01-11',540),
+      (3,2,'SQL desde cero','Educación','2026-01-06',1820),(4,2,'Git en 15 minutos','Educación','2026-01-13',980),
+      (5,2,'Python para datos','Educación','2026-01-20',2100),(6,3,'Rutina 20 min','Fitness','2026-01-05',1200),
+      (7,3,'Estiramientos AM','Fitness','2026-01-12',720),(8,4,'iPhone trucos','Tech','2026-01-07',58),
+      (9,4,'Apps ocultas','Tech','2026-01-14',47),(10,4,'Atajos de teclado','Tech','2026-01-21',63),
+      (11,5,'Beat para estudiar','Música','2026-01-09',180),(12,5,'Lluvia lofi','Música','2026-01-16',210);
+    CREATE TABLE metricas (id INTEGER PRIMARY KEY, video_id INTEGER, vistas INTEGER, likes INTEGER, comentarios INTEGER, compartidos INTEGER, retencion_pct REAL);
+    INSERT INTO metricas VALUES
+      (1,1,84000,5200,310,1200,48.5),(2,2,51000,3100,180,640,44.0),(3,3,132000,9800,1450,3200,62.0),
+      (4,4,47000,2900,220,510,55.0),(5,5,98000,7400,980,2100,58.5),(6,6,73000,6100,410,1500,51.0),
+      (7,7,39000,3300,150,700,47.5),(8,8,540000,41000,2300,18000,39.0),(9,9,320000,28000,1800,12000,41.5),
+      (10,10,410000,33000,2050,15500,43.0),(11,11,22000,1800,95,320,70.0),(12,12,28000,2400,110,410,72.5);
+  `;
+  function setStatus(m,cls){statusEl.className='status'+(cls?' '+cls:'');statusEl.textContent=m;}
+  function renderResults(res){
+    resultsEl.innerHTML='';
+    if(!res||res.length===0){const s=document.createElement('div');s.className='status ok';s.textContent='Consulta ejecutada. Sin filas que mostrar.';resultsEl.appendChild(s);return;}
+    const r=res[res.length-1];
+    const s=document.createElement('div');s.className='status ok';
+    s.textContent=r.values.length+' fila'+(r.values.length===1?'':'s')+' · '+r.columns.length+' columna'+(r.columns.length===1?'':'s');
+    resultsEl.appendChild(s);
+    const scroll=document.createElement('div');scroll.className='tbl-scroll fade';
+    const table=document.createElement('table');table.className='res';
+    const thead=document.createElement('thead'),htr=document.createElement('tr');
+    r.columns.forEach(c=>{const th=document.createElement('th');th.textContent=c;htr.appendChild(th);});
+    thead.appendChild(htr);table.appendChild(thead);
+    const tb=document.createElement('tbody');
+    r.values.forEach(row=>{const tr=document.createElement('tr');row.forEach(val=>{const td=document.createElement('td');if(val===null){td.textContent='NULL';td.className='null';}else td.textContent=val;tr.appendChild(td);});tb.appendChild(tr);});
+    table.appendChild(tb);scroll.appendChild(table);resultsEl.appendChild(scroll);
+  }
+  function runQuery(){
+    if(!db)return;const sql=editor.value.trim();
+    if(!sql){resultsEl.innerHTML='';setStatus('Escribe una consulta primero.','err');return;}
+    try{renderResults(db.exec(sql));}catch(e){resultsEl.innerHTML='';setStatus('Error: '+e.message,'err');}
+  }
+  runBtn.addEventListener('click',runQuery);
+  editor.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();runQuery();}});
+  document.querySelectorAll('.try').forEach(btn=>{btn.addEventListener('click',()=>{if(!db)return;editor.value=btn.getAttribute('data-sql');consoleEl.scrollIntoView({behavior:'smooth',block:'start'});setTimeout(runQuery,280);});});
+  initSqlJs({locateFile:f=>'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/'+f})
+    .then(SQL=>{db=new SQL.Database();db.run(SETUP);runBtn.disabled=false;runBtn.textContent='Ejecutar';setStatus('Motor listo. Empieza por la capa 01 y ve subiendo.','ok');runQuery();})
+    .catch(()=>{setStatus('No se pudo cargar el motor SQL. Revisa tu conexión y recarga.','err');runBtn.textContent='No disponible';});
+</script>
+</body>
+</html>
